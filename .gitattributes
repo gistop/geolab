@@ -1,0 +1,10 @@
+* text=auto eol=lf
+
+# 二进制资源
+*.jpg binary
+*.png binary
+*.gif binary
+
+# 第三方压缩库：不做差异计算，保持原样
+three.min.js binary
+three.module.js binary

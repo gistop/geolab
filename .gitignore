@@ -1,0 +1,19 @@
+# 运行时组装产物（由 scripts/install_local.py 生成）
+_site/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# 本地数据包（体积大、不入库）
+frames/
+paleo.json
