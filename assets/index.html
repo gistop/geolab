@@ -612,6 +612,16 @@ body.drawer-open { overflow: hidden; }
           <li>底部时间条：<b>实时</b> = 今天真实星历；可加速到 1 年/秒观察公转。</li>
         </ul>
       </div>
+
+      <div class="help-sec" data-for="landforms">
+        <h3>典型地貌</h3>
+        <ul>
+          <li>点卡片加载真实三维地貌模型（GLB，来自 OSS）</li>
+          <li>左键拖动旋转 · 滚轮缩放 · 右键平移</li>
+          <li>模型加载后标注点显示在地貌特征处，悬停查看说明</li>
+          <li>左上「返回」回卡片列表</li>
+        </ul>
+      </div>
       <p class="help-foot">按 <kbd>Esc</kbd> 关闭。沉浸模式下同样可用。</p>
     </div>
   </div>
@@ -745,6 +755,13 @@ body.drawer-open { overflow: hidden; }
             <div class="stage-status"><div class="box"><div class="ring"></div><p>正在载入太阳系演示…</p></div></div>
           </div>
         </div>
+
+        <div class="view" data-demo="landforms">
+          <div class="stage">
+            <iframe title="典型地貌演示" loading="lazy" allow="fullscreen"></iframe>
+            <div class="stage-status"><div class="box"><div class="ring"></div><p>正在载入典型地貌演示…</p></div></div>
+          </div>
+        </div>
       </div>
     </main>
   </div>
@@ -766,7 +783,8 @@ window.GEO_HUB_CONFIG = {
 
   DEMOS: {
     tectonics: { page: "tectonics/index.html" },
-    solar:     { page: "solar/index.html" }
+    solar:     { page: "solar/index.html" },
+    landforms: { page: "landforms/index.html" }
   }
 };
 </script>
@@ -789,6 +807,13 @@ window.GEO_HUB_CONFIG = {
         { id: "crust-3d", label: "三维地球", q: "" },
         { id: "crust-2d", label: "二维地图", q: "?view=2d" },
         { id: "crust-pangaea", label: "潘基亚重组", q: "?age=200" }
+      ]
+    },
+    landforms: {
+      label: "典型地貌",
+      icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18c2-2.5 3.5-4 5.5-4.5s3.5 1.5 5.5 1.5 3-1.5 4.5-2.5"/><path d="M4 14c2-3 4-5 6-5.5s4 1.5 7 1.5"/><path d="M8 8.5c1-2 2.5-3.5 4-3.5s3.5 2 5.5 3.5"/></svg>',
+      subs: [
+        { id: "landforms-glacier", label: "冰川", q: "" }
       ]
     },
     solar: {

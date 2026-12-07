@@ -52,7 +52,13 @@ def install():
             raise SystemExit(f"技能包不完整：缺 assets/demos/tectonics/{f}")
         shutil.copy2(t_src / f, t_dst / f)
 
-    # 3) 太阳系演示
+    # 3) 典型地貌演示
+    l_src = SKILL / "assets" / "demos" / "landforms"
+    l_dst = SITE / "landforms"
+    l_dst.mkdir(exist_ok=True)
+    shutil.copytree(l_src, l_dst, dirs_exist_ok=True)
+
+    # 4) 太阳系演示
     s_src = SKILL / "assets" / "demos" / "solar"
     s_dst = SITE / "solar"
     s_dst.mkdir(exist_ok=True)
@@ -63,7 +69,8 @@ def install():
 
     # 4) 自检：入口必须齐全
     need = ["index.html", "tectonics/index.html", "tectonics/three.min.js",
-            "solar/index.html", "solar/three.module.js"]
+            "solar/index.html", "solar/three.module.js",
+            "landforms/index.html", "landforms/three.module.js"]
     missing = [p for p in need if not (SITE / p).exists()]
     if missing:
         raise SystemExit("站点不完整，缺：" + ", ".join(missing))
