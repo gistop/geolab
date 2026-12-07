@@ -643,13 +643,6 @@ body.drawer-open { overflow: hidden; }
       <circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.6 2.6 0 0 1 4.9 1c0 1.7-2.5 2.1-2.5 3.4M12 17.2v.01"/>
     </svg>
   </button>
-  <a class="icon-btn" id="open-external" href="javascript:void(0)" target="_blank" rel="noopener"
-     aria-label="在外部浏览器打开" title="在外部浏览器打开">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M14 4h6v6M20 4l-8.5 8.5"/>
-      <path d="M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>
-    </svg>
-  </a>
   <button class="icon-btn" id="immersive-toggle" aria-label="沉浸式全屏演示" aria-pressed="false">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/>
@@ -1099,20 +1092,6 @@ window.GEO_HUB_CONFIG = {
     if (on) body.classList.remove("drawer-open");
     try { history.replaceState(null, "", on ? "#immersive" : "#main"); } catch (e) {}
   }
-  /* 外部浏览器打开：优先依赖 a[target=_blank]；
-     若面板拦截，再试一次 window.open 兜底 */
-  var extBtn = document.getElementById("open-external");
-  if (extBtn) {
-    // 用当前真实地址（含子页面路径），清掉 hash
-    try { extBtn.setAttribute("href", location.href.split("#")[0]); } catch (err) {}
-    extBtn.addEventListener("click", function (e) {
-    var url = location.href.split("#")[0];
-    var w = null;
-    try { w = window.open(url, "_blank", "noopener"); } catch (err) {}
-      if (w) e.preventDefault();   // window.open 成功就用它，避免重复开两个
-    });
-  }
-
   immToggle.addEventListener("click", function () { setImmersive(!body.classList.contains("immersive")); });
   immExit.addEventListener("click", function () { setImmersive(false); });
   if (location.hash === "#immersive") setImmersive(true);
