@@ -162,11 +162,26 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     flex: 1;
   }
+  /* 进度/提示 toast：画布底部居中，自动淡出，不与顶栏按钮冲突 */
   #viewer-status {
-    font-size: 12px; color: var(--muted);
-    margin-left: auto; flex: none;
+    position: absolute;
+    left: 50%; bottom: 64px;
+    transform: translateX(-50%);
+    z-index: 3;
+    font-size: 12.5px;
+    color: var(--text);
+    background: rgba(14, 26, 43, 0.9);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 6px 16px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .4s ease;
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
+  #viewer-status.show { opacity: 1; }
+  #viewer-status.sticky { opacity: 1; transition: none; }  /* 下载进度常显 */
 
   #canvas-wrap { flex: 1; position: relative; min-height: 0; }
   #canvas-wrap canvas { display: block; }
@@ -203,6 +218,18 @@
   #viewer-error.show { display: grid; }
   #viewer-error h3 { font-size: 15px; margin-bottom: 10px; color: #ffb64d; }
   #viewer-error p { font-size: 13px; color: var(--muted); line-height: 1.8; max-width: 420px; }
+  #viewer-error .retry {
+    margin-top: 16px;
+    height: 34px; padding: 0 20px;
+    border: 1px solid var(--accent);
+    border-radius: 9px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  #viewer-error .retry:hover { background: rgba(78, 201, 255, 0.28); }
   #viewer-error code {
     display: inline-block;
     margin-top: 10px;
@@ -252,6 +279,65 @@
   .anno-dot:hover .anno-label,
   .anno-dot.active .anno-label { opacity: 1; transform: translateX(0); }
 
+  /* ---------- 缩放滑杆（浮在画布右下） ---------- */
+  #zoomBox {
+    position: absolute;
+    right: 14px; bottom: 14px;
+    z-index: 3;
+    display: flex; align-items: center; gap: 9px;
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: rgba(14, 26, 43, 0.88);
+    backdrop-filter: blur(8px);
+  }
+  #zoomBox .cap {
+    font-family: Consolas, monospace;
+    font-size: 10.5px;
+    letter-spacing: .06em;
+    color: var(--muted);
+  }
+  #zoomSlider {
+    -webkit-appearance: none; appearance: none;
+    width: 150px; height: 16px;
+    background: transparent; outline: none; cursor: pointer; margin: 0;
+  }
+  #zoomSlider::-webkit-slider-runnable-track {
+    height: 3px; border-radius: 2px;
+    background: linear-gradient(to right,
+      var(--accent) 0%, var(--accent) var(--fill, 50%),
+      rgba(255,255,255,.16) var(--fill, 50%), rgba(255,255,255,.16) 100%);
+  }
+  #zoomSlider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 11px; height: 11px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--panel);
+    box-shadow: 0 1px 5px rgba(0,0,0,.5);
+    cursor: grab;
+    transition: transform .12s ease;
+  }
+  #zoomSlider::-webkit-slider-thumb:hover { transform: scale(1.22); }
+  #zoomSlider::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.1); }
+  #zoomSlider::-moz-range-track { height: 3px; border-radius: 2px; background: rgba(255,255,255,.16); }
+  #zoomSlider::-moz-range-progress { height: 3px; border-radius: 2px; background: var(--accent); }
+  #zoomSlider::-moz-range-thumb {
+    width: 11px; height: 11px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--panel);
+    box-shadow: 0 1px 5px rgba(0,0,0,.5); cursor: grab;
+  }
+  #zoomLabel {
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    color: var(--ice);
+    min-width: 38px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  #zoomLabel::before { content: "×"; opacity: .6; }
+
   @media (max-width: 560px) {
     .cards-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
     .card .thumb { height: 110px; }
@@ -286,10 +372,16 @@
     </button>
     <div id="viewer-title"></div>
     <div id="viewer-sub"></div>
-    <div id="viewer-status"></div>
   </div>
   <div id="canvas-wrap">
     <div id="annotations"></div>
+    <div id="viewer-status"></div>
+    <div id="zoomBox" style="display:none">
+      <span class="cap">缩放</span>
+      <input type="range" id="zoomSlider" min="0" max="1000" value="500"
+             aria-label="缩放" title="拖动调整远近">
+      <span id="zoomLabel">1.0</span>
+    </div>
     <div id="viewer-loading">
       <div>
         <div class="spin"></div>
@@ -301,6 +393,7 @@
         <h3>模型加载失败</h3>
         <p id="viewer-error-text"></p>
         <code id="viewer-error-url"></code>
+        <br><button class="retry" id="viewer-retry">再试一次</button>
       </div>
     </div>
   </div>
@@ -408,6 +501,14 @@ const viewerView = document.getElementById("viewer-view");
 const vTitle = document.getElementById("viewer-title");
 const vSub = document.getElementById("viewer-sub");
 const vStatus = document.getElementById("viewer-status");
+let _statusTimer = 0;
+function setStatus(text, sticky) {
+  vStatus.textContent = text;
+  vStatus.classList.toggle("sticky", !!sticky);
+  vStatus.classList.add("show");
+  clearTimeout(_statusTimer);
+  if (!sticky) _statusTimer = setTimeout(() => vStatus.classList.remove("show"), 3000);
+}
 const vLoading = document.getElementById("viewer-loading");
 const vError = document.getElementById("viewer-error");
 const vErrorText = document.getElementById("viewer-error-text");
@@ -415,8 +516,19 @@ const vErrorUrl = document.getElementById("viewer-error-url");
 const annoLayer = document.getElementById("annotations");
 const canvasWrap = document.getElementById("canvas-wrap");
 
+let currentModel = null;
+document.getElementById("viewer-retry").addEventListener("click", () => {
+  if (!currentModel || !three) return;
+  vError.classList.remove("show");
+  vLoading.classList.remove("hidden");
+  vStatus.textContent = ""; vStatus.classList.remove("show", "sticky");
+  loadModel(currentModel);
+});
+
 document.getElementById("btn-back").addEventListener("click", () => {
+  _loadToken++;                       // 返回时废弃进行中的加载
   viewerView.classList.remove("active");
+  document.getElementById("zoomBox").style.display = "none";
   disposeViewer();
   document.title = "典型地貌 · 地学实验室";
 });
@@ -424,13 +536,15 @@ document.getElementById("btn-back").addEventListener("click", () => {
 let three = null;  // { renderer, scene, camera, controls, model, raf }
 
 async function openViewer(m) {
+  _loadToken++;                       // 使上一次加载的回调失效
+  currentModel = m;
   viewerView.classList.add("active");
   vTitle.textContent = m.title;
   vSub.textContent = m.subtitle;
   document.title = m.title + " · 典型地貌";
   vLoading.classList.remove("hidden");
   vError.classList.remove("show");
-  vStatus.textContent = "";
+  vStatus.textContent = ""; vStatus.classList.remove("show", "sticky");
   annoLayer.innerHTML = "";
 
   if (!three) three = await initThree(m);
@@ -482,9 +596,60 @@ async function initThree() {
   const gltf = new GLTFLoader();
   gltf.setDRACOLoader(draco);
 
-  const api = { THREE, renderer, scene, camera, controls, gltf, model: null, raf: 0 };
+  /* 地面格网：提供空间参照（与 glb-viewer 一致的观感） */
+  const grid = new THREE.GridHelper(60, 60, 0x3a4356, 0x272d38);
+  grid.material.transparent = true;
+  grid.material.opacity = 0.55;
+  grid.position.y = -1.6;
+  scene.add(grid);
+
+  const api = { THREE, renderer, scene, camera, controls, gltf, model: null, raf: 0,
+                zoom: { min: 1.2, max: 18, value: 0.5 } };
   resize(api);
   addEventListener("resize", () => resize(api));
+
+  const zoomBox = document.getElementById("zoomBox");
+  const zoomSlider = document.getElementById("zoomSlider");
+  const zoomLabel = document.getElementById("zoomLabel");
+
+  /* 滑杆值 → 相机距离（对数插值；右端=最近特写） */
+  function sliderToDist(v) {
+    return api.zoom.max * Math.pow(api.zoom.min / api.zoom.max, v);
+  }
+  function distToSlider(d) {
+    return Math.log(d / api.zoom.max) / Math.log(api.zoom.min / api.zoom.max);
+  }
+  function applySliderZoom(v) {
+    v = Math.max(0, Math.min(1, v));
+    api.zoom.value = v;
+    const want = sliderToDist(v);
+    const dir = camera.position.clone().sub(controls.target);
+    camera.position.copy(controls.target).add(dir.setLength(want));
+    controls.update();
+    syncZoomUI();
+  }
+  function syncZoomUI() {
+    const pct = api.zoom.value * 100;
+    zoomSlider.style.setProperty("--fill", pct + "%");
+    zoomSlider.value = Math.round(api.zoom.value * 1000);
+    /* 倍率显示：max/value → 1 表示最远全景 */
+    zoomLabel.textContent = (api.zoom.max / sliderToDist(api.zoom.value)).toFixed(1);
+  }
+  zoomSlider.addEventListener("input", (e) => {
+    applySliderZoom(Number(e.target.value) / 1000);
+  });
+  /* 键盘无障碍：方向键微调 */
+  zoomSlider.addEventListener("keydown", (e) => {
+    const step = e.shiftKey ? 0.05 : 0.015;
+    if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); applySliderZoom(api.zoom.value - step); }
+    else if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); applySliderZoom(api.zoom.value + step); }
+    else if (e.key === "Home") { e.preventDefault(); applySliderZoom(0); }
+    else if (e.key === "End") { e.preventDefault(); applySliderZoom(1); }
+  });
+  /* 旋转/缩放后反向同步滑杆 */
+  controls.addEventListener("change", () => syncZoomUI());
+
+  api.syncZoomUI = syncZoomUI;      // 暴露给 loadModel 使用
 
   (function loop() {
     api.raf = requestAnimationFrame(loop);
@@ -502,7 +667,14 @@ function resize(api) {
   api.camera.updateProjectionMatrix();
 }
 
-function loadModel(m) {
+function syncZoomUIFromThree(t) {
+  if (t && typeof t.syncZoomUI === "function") t.syncZoomUI();
+}
+
+let _loadToken = 0;
+function loadModel(m, attempt) {
+  attempt = attempt || 0;
+  const token = ++_loadToken;        // 每次加载递增；只有最新一次的回调有效
   const { THREE, gltf, scene, camera, controls } = three;
 
   /* 卸掉旧模型 */
@@ -521,6 +693,7 @@ function loadModel(m) {
   gltf.load(
     m.model,
     (g) => {
+      if (token !== _loadToken) return;   // 已被更新的请求取代，丢弃
       const root = g.scene;
 
       /* 归一化：居中 + 缩放到统一视野 */
@@ -537,21 +710,35 @@ function loadModel(m) {
       camera.position.set(3.2, 2.4, 4.2);
       controls.target.set(0, 0, 0);
       controls.update();
+      /* 相机刚复位到初始位，滑杆回中点（不用 distToSlider，它在 initThree 作用域内） */
+      three.zoom.value = 0.5;
+      syncZoomUIFromThree(three);
 
       vLoading.classList.add("hidden");
-      vStatus.textContent = Math.round(maxDim * 100) / 100 + " 单位 · 拖动旋转 / 滚轮缩放 / 右键平移";
+      vError.classList.remove("show");
+      setStatus("拖动旋转 · 滚轮缩放 · 右键平移");
+      document.getElementById("zoomBox").style.display = "";
+      syncZoomUIFromThree(three);
       buildAnnotations(m, root);
     },
     (xhr) => {
-      if (xhr.total) {
-        vStatus.textContent = "下载 " + Math.round((xhr.loaded / xhr.total) * 100) + "%";
+      if (xhr.total && token === _loadToken) {
+        setStatus("下载 " + Math.round((xhr.loaded / xhr.total) * 100) + "%", true);
       }
     },
     (err) => {
+      if (token !== _loadToken) return;   // 旧请求的错误不影响当前
+      /* 网络抖动（代理/断流）自动重试，最多 3 次 */
+      if (attempt < 2) {
+        setStatus("网络波动，重试中（" + (attempt + 2) + "/3）…", true);
+        setTimeout(() => loadModel(m, attempt + 1), 1200);
+        return;
+      }
       vLoading.classList.add("hidden");
-      vErrorText.textContent = "无法从资源服务器获取该模型。可能尚未上传，或网络受限。";
+      vErrorText.textContent = "多次尝试后仍无法获取该模型。可能是网络或代理不稳定，请稍后重试。";
       vErrorUrl.textContent = m.model;
       vError.classList.add("show");
+      currentModel = m;   // 供手动重试
     }
   );
 }
